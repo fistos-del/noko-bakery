@@ -2,7 +2,7 @@
 
 type OrderStatus = "PENDING" | "CONFIRMED" | "BAKING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
 
-type OrderStatus = "PENDING" | "CONFIRMED" | "BAKING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
