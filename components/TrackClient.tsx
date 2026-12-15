@@ -1,8 +1,11 @@
 "use client";
 
+type OrderStatus = "PENDING" | "CONFIRMED" | "BAKING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+
+type OrderStatus = "PENDING" | "CONFIRMED" | "BAKING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import OrderClock, { type OrderStatus } from "./OrderClock";
 
 interface OrderData {
   id: string;
@@ -59,8 +62,6 @@ export default function TrackClient({
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto" }}>
-      {/* The clock */}
-      <OrderClock status={order.status} orderNumber={order.orderNumber} />
 
       {/* Status timeline */}
       <div

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { validateDeliveryDate } from "@/lib/deliveryDates";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -70,12 +71,19 @@ export async function POST(request: NextRequest) {
     const orderCount = await prisma.order.count();
     const orderNumber = `NOKO-${String(orderCount + 1001).padStart(4, "0")}`;
 
+    const currentUser = await getCurrentUser();
+    const linkedCustomerId =
+      currentUser && currentUser.email.toLowerCase() === email.toLowerCase()
+        ? currentUser.id
+        : null;
+
     const order = await prisma.order.create({
       data: {
         orderNumber,
         guestName: name,
         guestEmail: email,
         guestPhone: phone,
+        customerId: linkedCustomerId,
         type,
         address: type === "DELIVERY" ? address : null,
         status: "PENDING",
