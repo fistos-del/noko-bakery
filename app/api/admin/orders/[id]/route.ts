@@ -2,18 +2,21 @@ import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import PayFast from "@rhucodes/payfast-sdk";
 
-const payfast = new PayFast({
-  merchantId: process.env.PAYFAST_MERCHANT_ID!,
-  merchantKey: process.env.PAYFAST_MERCHANT_KEY!,
-  passphrase: process.env.PAYFAST_PASSPHRASE,
-  sandbox: process.env.PAYFAST_SANDBOX === "true",
-});
+function getPayFast() {
+  return new PayFast({
+    merchantId: process.env.PAYFAST_MERCHANT_ID!,
+    merchantKey: process.env.PAYFAST_MERCHANT_KEY!,
+    passphrase: process.env.PAYFAST_PASSPHRASE,
+    sandbox: process.env.PAYFAST_SANDBOX === "true",
+  });
+}
 
 export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
   try {
+    const payfast = getPayFast();
     const { method } = await request.json();
     if (!["CARD", "EFT", "QR"].includes(method)) {
       return NextResponse.json(
