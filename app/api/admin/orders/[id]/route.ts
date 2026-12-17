@@ -1,56 +1,55 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithAdmin } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
+import PayFast from "@rhucodes/payfast-sdk";
 
-export async function PATCH(
+const payfast = new PayFast({
+  merchantId: process.env.PAYFAST_MERCHANT_ID!,
+  merchantKey: process.env.PAYFAST_MERCHANT_KEY!,
+  passphrase: process.env.PAYFAST_PASSPHRASE,
+  sandbox: process.env.PAYFAST_SANDBOX === "true",
+});
+
+export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: { id: string } },
 ) {
-  const user = await getCurrentUserWithAdmin();
-  if (!user || !user.isAdmin) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
-    const body = await request.json();
-    const { status, paymentStatus } = body;
-
-    const data: { status?: string; paymentStatus?: string } = {};
-
-    if (status) {
-      const validStatuses = [
-        "PENDING", "CONFIRMED", "BAKING", "READY",
-        "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED",
-      ];
-      if (!validStatuses.includes(status)) {
-        return NextResponse.json({ error: "Invalid status" }, { status: 400 });
-      }
-      data.status = status;
+    const { method } = await request.json();
+    if (!["CARD", "EFT", "QR"].includes(method)) {
+      return NextResponse.json(
+        { error: "Invalid payment method" },
+        { status: 400 },
+      );
     }
 
-    if (paymentStatus) {
-      const validPayment = ["PENDING", "PAID", "FAILED", "REFUNDED"];
-      if (!validPayment.includes(paymentStatus)) {
-        return NextResponse.json({ error: "Invalid payment status" }, { status: 400 });
-      }
-      data.paymentStatus = paymentStatus;
+    const order = await prisma.order.findUnique({ where: { id: params.id } });
+    if (!order)
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    if (order.paymentStatus === "PAID") {
+      return NextResponse.json({ error: "Already paid" }, { status: 400 });
     }
 
-    if (Object.keys(data).length === 0) {
-      return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
-    }
-
-    const order = await prisma.order.update({
-      where: { id: params.id },
-      data,
+    const paymentUrl = payfast.payments.generatePaymentUrl({
+      amount: order.total.toFixed(2),
+      item_name: `Noko Bakery Order ${order.orderNumber}`,
+      item_description: `Order ${order.orderNumber}`,
+      m_payment_id: order.id,
+      email_address: order.guestEmail || "customer@noko.co.za",
+      name_first: order.guestName?.split(" ")[0] || "Customer",
+      name_last: order.guestName?.split(" ").slice(1).join(" ") || "",
+      return_url: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${order.id}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/checkout/pay/${order.id}`,
+      notify_url: `${process.env.NEXT_PUBLIC_BASE_URL}/api/payfast/notify`,
     });
 
-    return NextResponse.json({ order });
+    await prisma.order.update({
+      where: { id: params.id },
+      data: { paymentMethod: method },
+    });
+
+    return NextResponse.json({ paymentUrl });
   } catch (error) {
-    console.error("Update order error:", error);
-    return NextResponse.json(
-      { error: "Failed to update order" },
-      { status: 500 }
-    );
+    console.error("Payment initiation error:", error);
+    return NextResponse.json({ error: "Payment failed" }, { status: 500 });
   }
 }
